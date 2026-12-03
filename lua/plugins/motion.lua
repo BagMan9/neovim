@@ -40,11 +40,33 @@ return {
 	{
 		"smart-splits.nvim",
 		build = { useNixpkgs = "smart-splits-nvim" },
+		dependencies = {
+			{
+				"backend-tmux",
+				source = {
+					type = "github",
+					owner = "smart-splits-nvim",
+					repo = "backend-tmux",
+					branch = "master",
+				},
+			},
+		},
+		-- Not lazy: backend-tmux marks the pane @pane-is-vim when it loads.
 		lazy = false,
-		after = function(_, opts)
+		after = function()
 			require("smart-splits").setup({
-				at_edge = NIXATTRS.edgeFunction,
-				multiplexer_integration = "tmux",
+				mux = { backend = "smart-splits-backend-tmux" },
+				move = {
+					-- Reached only when neither nvim nor tmux has a pane that way.
+					-- wm-focus is provided per host by the system config, which
+					-- knows the window manager; where it is absent (ssh, no WM)
+					-- the move stops.
+					at_edge = function(ctx)
+						if vim.fn.executable("wm-focus") == 1 then
+							vim.system({ "wm-focus", ctx.direction })
+						end
+					end,
+				},
 			})
 		end,
 	},

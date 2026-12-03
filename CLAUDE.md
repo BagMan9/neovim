@@ -228,7 +228,7 @@ end
 ### Nix Build Gotchas
 
 - `nvimSkipModules` prevents module load during build (for circular deps)
-- `useNixpkgs` bypasses custom build, uses nixpkgs derivation
+- `useNixpkgs` bypasses custom build, uses nixpkgs derivation — from this flake's own locked nixpkgs, also under home-manager, so plugins move only with `nix flake update` here (neovim itself and `extraBinPath` tools still follow the consumer's pkgs)
 - `extraPackages` goes into PATH, not plugin dependencies
 - npins must be synced before Nix build (`:LzlExport`)
 

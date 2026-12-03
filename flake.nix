@@ -32,14 +32,19 @@
           pkgs,
           lib,
           latex ? false,
-        }@args:
+          # Plugins, their grammars and their declared tools come from here. The
+          # home-manager module passes this flake's own nixpkgs so plugins change
+          # only when this repo's lock does; given the consumer's pkgs instead,
+          # a system nixpkgs bump swaps plugin versions underneath the config.
+          pluginPkgs ? pkgs,
+        }:
         let
           # lean.nvim v2026.4.1 still bundles transitional tree-sitter queries that
           # reference node types absent from any buildable tree-sitter-lean grammar.
           # Upstream moved the canonical queries into the grammar repo (lean.nvim
           # 893f9d6, 2026-05-31), so drop lean.nvim's stale copy and rely on the
           # grammar's own queries (installed with the parser via lzl/treesitter).
-          pkgs = args.pkgs.extend (
+          vimPkgs = pluginPkgs.extend (
             _: prev: {
               vimPlugins = prev.vimPlugins // {
                 lean-nvim = prev.vimPlugins.lean-nvim.overrideAttrs (o: {
@@ -55,18 +60,18 @@
           macList = xs: lib.lists.optionals isMac xs;
 
           lzl-plugins = import ./nix/lzl-plugins.nix {
-            inherit pkgs;
+            pkgs = vimPkgs;
             npinsDir = ./npins;
           };
 
-          xcodebuild-src = pkgs.fetchFromGitHub {
+          xcodebuild-src = vimPkgs.fetchFromGitHub {
             owner = "wojciech-kulik";
             repo = "xcodebuild.nvim";
             rev = "0e6e3058a44622866219151209943a2120be66b5";
             hash = "sha256-9VSj5vKKUIUEHsh8MrLjqCAOtf+0a10pDikzOSNTtbs=";
           };
 
-          xcodebuild-nvim = pkgs.vimUtils.buildVimPlugin {
+          xcodebuild-nvim = vimPkgs.vimUtils.buildVimPlugin {
             pname = "xcodebuild.nvim";
             version = "2025-07-02";
             src = xcodebuild-src;
@@ -80,7 +85,7 @@
               "xcodebuild.code_coverage.report"
               "xcodebuild.dap"
             ];
-            dependencies = with pkgs.vimPlugins; [
+            dependencies = with vimPkgs.vimPlugins; [
               telescope-nvim
               nui-nvim
               nvim-dap
@@ -93,10 +98,10 @@
           # Lean queries out of lean.nvim and into this grammar repo (lean.nvim
           # 893f9d6, 2026-05-31), and lean.nvim's own copy is stripped in the pkgs
           # overlay above so only these grammar-versioned queries end up on the rtp.
-          lean-treesitter-grammar = pkgs.tree-sitter.buildGrammar {
+          lean-treesitter-grammar = vimPkgs.tree-sitter.buildGrammar {
             language = "lean";
             version = "0.2.0";
-            src = pkgs.fetchFromGitHub {
+            src = vimPkgs.fetchFromGitHub {
               owner = "Julian";
               repo = "tree-sitter-lean";
               rev = "86c2bcb379fe0b2ad13d8b3411400deff75b2785";
@@ -119,15 +124,15 @@
             ;
 
           pluginsStart = [
-            (pkgs.vimPlugins.nvim-treesitter.withPlugins (
+            (vimPkgs.vimPlugins.nvim-treesitter.withPlugins (
               _:
-              pkgs.vimPlugins.nvim-treesitter.allGrammars
+              vimPkgs.vimPlugins.nvim-treesitter.allGrammars
               ++ [
                 lean-treesitter-grammar
                 # nvim-treesitter's main-branch grammar set dropped elisp, but
                 # nixpkgs still packages the grammar; like lean above, its own
                 # queries (highlights.scm) install alongside the parser.
-                pkgs.tree-sitter-grammars.tree-sitter-elisp
+                vimPkgs.tree-sitter-grammars.tree-sitter-elisp
               ]
             ))
           ];
@@ -135,7 +140,7 @@
           pluginsOpt =
             lzl-plugins.pluginList
             ++ macList [ xcodebuild-nvim ]
-            ++ lib.lists.optionals latex [ pkgs.vimPlugins.vimtex ];
+            ++ lib.lists.optionals latex [ vimPkgs.vimPlugins.vimtex ];
 
           extraBinPath =
             with pkgs;
@@ -180,6 +185,10 @@
           shared = mkShared {
             inherit pkgs lib;
             latex = cfg.latex;
+            pluginPkgs = import nixpkgs {
+              system = pkgs.stdenv.hostPlatform.system;
+              config.allowUnfree = true;
+            };
           };
 
           remote-debugger = pkgs.writeShellScriptBin "remote_debugger" (
@@ -195,20 +204,6 @@
               longDescription = old.meta.longDescription or "";
             };
           });
-
-          mkLuaAttrs =
-            attrs:
-            let
-              convertone =
-                n: v:
-                let
-                  safe_lua = builtins.replaceStrings [ "-" ] [ "_" ] n;
-                in
-                "${safe_lua} = ${v}";
-
-              merge = ls: lib.strings.concatStringsSep ",\n" ls;
-            in
-            merge (lib.attrsets.mapAttrsToList convertone attrs);
 
           # Create a renamed dev neovim package (nvim-dev binary)
           mkDevNeovim =
@@ -230,9 +225,6 @@
             initLua =
               lib.mkOverride 5 # lua
                 ''
-                  _G.NIXATTRS = {
-                    ${mkLuaAttrs cfg.globalAttrs}
-                  }
                   ${if (cfg.luaconf != "") then ''require("${cfg.luaconf}")'' else ""}
 
                   ${if (cfg.mnw.initLua != "") then "${cfg.mnw.initLua}" else ""}
@@ -269,12 +261,6 @@
               type = lib.types.singleLineStr;
               default = "";
               description = "Your top-level config to require";
-            };
-
-            globalAttrs = lib.mkOption {
-              type = lib.types.attrs;
-              default = { };
-              description = "Attributes to be made available in a NIXATTRS global variable";
             };
           };
 

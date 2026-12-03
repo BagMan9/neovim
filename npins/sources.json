@@ -29,6 +29,19 @@
       "url": "https://api.github.com/repos/rmagatti/auto-session/tarball/refs/tags/v2.5.1",
       "hash": "sha256-tXGqwkzgf6De6SWN/WSP1WMl2aIChSmaQVHLQG+AwZU="
     },
+    "backend-tmux": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "smart-splits-nvim",
+        "repo": "backend-tmux"
+      },
+      "branch": "master",
+      "submodules": false,
+      "revision": "9e9e6aa9b3eb7a8d3896a993611622ac97abff52",
+      "url": "https://github.com/smart-splits-nvim/backend-tmux/archive/9e9e6aa9b3eb7a8d3896a993611622ac97abff52.tar.gz",
+      "hash": "sha256-RcJdM6wFHZOEOK+cXVIT10anktqGgIilPmojFpdY+4g="
+    },
     "blink-cmp-git": {
       "type": "GitRelease",
       "repository": {
@@ -680,5 +693,5 @@
       "hash": "sha256-wpsTA9G/WK/mnm5gZHCXcmWgAGLSqeHLbDhITc2MdB0="
     }
   },
-  "version": 7
+  "version": 8
 }
